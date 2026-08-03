@@ -115,6 +115,51 @@ export const createOrder = async (req, res) => {
   }
 };
 
+export const createGuestOrder = async (req, res) => {
+  try {
+    const { items, shippingAddress: addressInput } = req.body;
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ message: 'Your cart is empty.' });
+    }
+
+    const { error: addressError, value: shippingAddress } = validateShippingAddress(addressInput);
+
+    if (addressError) {
+      return res.status(400).json({ message: addressError });
+    }
+
+    const orderItems = items.map((item) => ({
+      productId: item.productId,
+      name: item.name,
+      image: item.image,
+      category: item.category,
+      price: Number(item.price),
+      quantity: Number(item.quantity),
+    }));
+
+    const totalPrice = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+    const order = await Order.create({
+      items: orderItems,
+      totalPrice,
+      shippingAddress,
+      status: 'pending',
+      isPaid: false,
+      paymentMethod: 'manual',
+    });
+
+    return res.status(201).json({
+      message: 'Guest order placed successfully.',
+      order: normalizeOrder(order),
+    });
+  } catch (error) {
+    console.error('Create guest order error:', error);
+    return res.status(500).json({ message: 'Server error while creating guest order.' });
+  }
+};
+
+
 export const getMyOrders = async (req, res) => {
   try {
     const orders = await Order.find({ user: req.user.id }).sort({ createdAt: -1 });

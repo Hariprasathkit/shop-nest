@@ -26,9 +26,11 @@ export const CartProvider = ({ children }) => {
   const [cartError, setCartError] = useState('');
 
   const loadCart = useCallback(async () => {
-    if (!hasCartToken()) {
-      setCartItems([]);
+    if (!isAuthenticated) {
+      const guestCart = JSON.parse(localStorage.getItem('guestCart')) || [];
+      setCartItems(guestCart);
       setCartError('');
+      setCartLoading(false);
       return;
     }
 
@@ -48,26 +50,37 @@ export const CartProvider = ({ children }) => {
     } finally {
       setCartLoading(false);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (authLoading) {
       return;
     }
-
-    if (!isAuthenticated) {
-      setCartItems([]);
-      setCartError('');
-      setCartLoading(false);
-      return;
-    }
-
     loadCart();
-  }, [authLoading, isAuthenticated, loadCart]);
+  }, [authLoading, loadCart]);
 
   const addToCart = async (product, quantity = 1) => {
-    if (!hasCartToken()) {
-      throw new Error('Please login to add items to your cart.');
+    if (!isAuthenticated) {
+      setCartItems((prev) => {
+        const existing = prev.find(i => i.productId === product._id);
+        let newItems;
+        if (existing) {
+          newItems = prev.map(i => i.productId === product._id ? { ...i, quantity: i.quantity + quantity } : i);
+        } else {
+          newItems = [...prev, {
+            id: product._id + '-' + Date.now(),
+            productId: product._id,
+            name: product.name,
+            category: product.category || '',
+            price: Number(product.price),
+            image: product.image || '',
+            quantity: Number(quantity),
+          }];
+        }
+        localStorage.setItem('guestCart', JSON.stringify(newItems));
+        return newItems;
+      });
+      return;
     }
 
     setCartError('');
@@ -95,6 +108,15 @@ export const CartProvider = ({ children }) => {
   };
 
   const removeFromCart = async (cartItemId) => {
+    if (!isAuthenticated) {
+      setCartItems((prev) => {
+        const newItems = prev.filter(i => i.id !== cartItemId);
+        localStorage.setItem('guestCart', JSON.stringify(newItems));
+        return newItems;
+      });
+      return;
+    }
+
     setCartError('');
 
     try {
@@ -115,6 +137,15 @@ export const CartProvider = ({ children }) => {
       return;
     }
 
+    if (!isAuthenticated) {
+      setCartItems((prev) => {
+        const newItems = prev.map(i => i.id === cartItemId ? { ...i, quantity: newQuantity } : i);
+        localStorage.setItem('guestCart', JSON.stringify(newItems));
+        return newItems;
+      });
+      return;
+    }
+
     setCartError('');
 
     try {
@@ -132,6 +163,12 @@ export const CartProvider = ({ children }) => {
   };
 
   const clearCart = async () => {
+    if (!isAuthenticated) {
+      setCartItems([]);
+      localStorage.removeItem('guestCart');
+      return;
+    }
+
     setCartError('');
 
     try {

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { UserPlus } from 'lucide-react';
+import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -22,7 +23,7 @@ const itemVariants = {
 
 const Signup = () => {
   const navigate = useNavigate();
-  const { signup } = useAuth();
+  const { signup, googleLogin } = useAuth();
   const [formData, setFormData] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
 
@@ -109,6 +110,23 @@ const Signup = () => {
               Create Account
             </motion.button>
           </form>
+
+          <GoogleAuthButton
+            label="Sign up with Google"
+            onSuccess={async (credentialResponse) => {
+              try {
+                if (!credentialResponse.credential) {
+                  throw new Error('Google did not return a sign-in credential.');
+                }
+
+                await googleLogin(credentialResponse.credential);
+                navigate('/profile', { replace: true });
+              } catch (err) {
+                setError(err.message);
+              }
+            }}
+            onError={() => setError('Google sign up failed.')}
+          />
 
           <p className="auth-switch">
             Already have an account? <Link to="/login">Login</Link>

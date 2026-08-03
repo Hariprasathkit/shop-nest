@@ -109,6 +109,15 @@ export const getProductById = async (id) => {
   }
 };
 
+export const getRelatedProducts = async (id) => {
+  try {
+    const response = await api.get(`/products/${id}/related`);
+    return (response.data.products || []).map(normalizeProduct);
+  } catch {
+    return [];
+  }
+};
+
 export const createProduct = async (productData) => {
   const response = await api.post('/products', productData);
   return normalizeProduct(response.data.product);

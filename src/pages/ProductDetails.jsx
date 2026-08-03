@@ -5,7 +5,8 @@ import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext.jsx';
-import { getProductById } from '../services/productApi.js';
+import ProductCard from '../components/ProductCard';
+import { getProductById, getRelatedProducts } from '../services/productApi.js';
 import {
   createReview,
   deleteReview as deleteReviewRequest,
@@ -55,6 +56,7 @@ const ProductDetails = () => {
   const [reviews, setReviews] = useState([]);
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [reviewsError, setReviewsError] = useState('');
+  const [relatedProducts, setRelatedProducts] = useState([]);
   const [reviewForm, setReviewForm] = useState({ rating: '5', comment: '' });
   const [editingReviewId, setEditingReviewId] = useState('');
   const [reviewMessage, setReviewMessage] = useState('');
@@ -109,6 +111,18 @@ const ProductDetails = () => {
     };
 
     loadReviews();
+  }, [id]);
+
+  useEffect(() => {
+    const loadRelated = async () => {
+      try {
+        const data = await getRelatedProducts(id);
+        setRelatedProducts(data);
+      } catch (error) {
+        console.error('Failed to load related products', error);
+      }
+    };
+    loadRelated();
   }, [id]);
 
   const syncProductStatsFromReviews = (nextReviews) => {
@@ -459,6 +473,17 @@ const ProductDetails = () => {
             </div>
           </div>
         </motion.div>
+
+        {relatedProducts.length > 0 && (
+          <motion.div className="related-products-section" variants={slideUp} style={{ marginTop: '4rem' }}>
+            <h2 style={{ marginBottom: '2rem' }}>Related Products</h2>
+            <div className="products-grid">
+              {relatedProducts.map(rp => (
+                <ProductCard key={rp._id} product={rp} />
+              ))}
+            </div>
+          </motion.div>
+        )}
       </div>
     </motion.div>
   );

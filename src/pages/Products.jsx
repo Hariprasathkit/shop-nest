@@ -9,9 +9,15 @@ import './Products.css';
 const Products = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(searchParams.get('keyword') || searchParams.get('search') || '');
-  const [activeCategory, setActiveCategory] = useState(searchParams.get('category') || 'All');
+  
+  const initialCategory = searchParams.get('category');
+  const [activeCategories, setActiveCategories] = useState(
+    initialCategory ? initialCategory.split(',') : ['All']
+  );
+  
   const [minPrice, setMinPrice] = useState(searchParams.get('minPrice') || '');
   const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '');
+  const [sortParam, setSortParam] = useState(searchParams.get('sort') || '');
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState('');
@@ -23,13 +29,15 @@ const Products = () => {
     category: searchParams.get('category') || 'All',
     minPrice: searchParams.get('minPrice') || '',
     maxPrice: searchParams.get('maxPrice') || '',
+    sort: searchParams.get('sort') || '',
   }), [searchParams]);
 
   useEffect(() => {
     setSearchTerm(queryState.keyword);
-    setActiveCategory(queryState.category);
+    setActiveCategories(queryState.category.split(','));
     setMinPrice(queryState.minPrice);
     setMaxPrice(queryState.maxPrice);
+    setSortParam(queryState.sort);
   }, [queryState]);
 
   useEffect(() => {
@@ -52,9 +60,10 @@ const Products = () => {
       try {
         const data = await getProductsRequest({
           keyword: debouncedQueryState.keyword,
-          category: debouncedQueryState.category === 'All' ? '' : debouncedQueryState.category,
+          category: debouncedQueryState.category.includes('All') ? '' : debouncedQueryState.category,
           minPrice: debouncedQueryState.minPrice,
           maxPrice: debouncedQueryState.maxPrice,
+          sort: debouncedQueryState.sort,
         });
         setProducts(Array.isArray(data) ? data : []);
       } catch (error) {
@@ -92,23 +101,44 @@ const Products = () => {
   const handleSearchChange = (event) => {
     const value = event.target.value;
     setSearchTerm(value);
-    updateQuery({ keyword: value.trim(), category: activeCategory, minPrice, maxPrice });
+    updateQuery({ keyword: value.trim(), category: activeCategories.join(','), minPrice, maxPrice, sort: sortParam });
   };
 
-  const handleCategoryChange = (value) => {
-    setActiveCategory(value);
-    updateQuery({ keyword: searchTerm.trim(), category: value, minPrice, maxPrice });
+  const handleCategoryToggle = (category) => {
+    let newCategories = [...activeCategories];
+    if (category === 'All') {
+      newCategories = ['All'];
+    } else {
+      if (newCategories.includes('All')) {
+        newCategories = newCategories.filter(c => c !== 'All');
+      }
+      if (newCategories.includes(category)) {
+        newCategories = newCategories.filter(c => c !== category);
+        if (newCategories.length === 0) newCategories = ['All'];
+      } else {
+        newCategories.push(category);
+      }
+    }
+    setActiveCategories(newCategories);
+    updateQuery({ keyword: searchTerm.trim(), category: newCategories.join(','), minPrice, maxPrice, sort: sortParam });
+  };
+
+  const handleSortChange = (event) => {
+    const val = event.target.value;
+    setSortParam(val);
+    updateQuery({ keyword: searchTerm.trim(), category: activeCategories.join(','), minPrice, maxPrice, sort: val });
   };
 
   const applyPriceFilters = () => {
-    updateQuery({ keyword: searchTerm.trim(), category: activeCategory, minPrice, maxPrice });
+    updateQuery({ keyword: searchTerm.trim(), category: activeCategories.join(','), minPrice, maxPrice, sort: sortParam });
   };
 
   const resetFilters = () => {
     setSearchTerm('');
-    setActiveCategory('All');
+    setActiveCategories(['All']);
     setMinPrice('');
     setMaxPrice('');
+    setSortParam('');
     setSearchParams(new URLSearchParams());
   };
 
@@ -152,12 +182,28 @@ const Products = () => {
         {showFilters ? (
           <motion.div className="filters-panel" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
             <label className="filter-field">
-              <span>Category</span>
-              <select value={activeCategory} onChange={(event) => handleCategoryChange(event.target.value)}>
-                {['All', ...new Set(categories)].map((category) => (
-                  <option key={category} value={category}>{category}</option>
-                ))}
+              <span>Sort By</span>
+              <select value={sortParam} onChange={handleSortChange}>
+                <option value="">Default Sorting</option>
+                <option value="priceAsc">Price: Low to High</option>
+                <option value="priceDesc">Price: High to Low</option>
+                <option value="ratingDesc">Highest Rated</option>
               </select>
+            </label>
+            <label className="filter-field">
+              <span>Categories</span>
+              <div className="category-checkboxes" style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
+                {['All', ...new Set(categories)].map((category) => (
+                  <label key={category} style={{display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 'normal'}}>
+                    <input 
+                      type="checkbox" 
+                      checked={activeCategories.includes(category)}
+                      onChange={() => handleCategoryToggle(category)} 
+                    />
+                    {category}
+                  </label>
+                ))}
+              </div>
             </label>
             <label className="filter-field">
               <span>Min Price</span>
@@ -178,8 +224,8 @@ const Products = () => {
           {categories.map((category) => (
             <motion.button
               key={category}
-              className={`category-pill ${activeCategory === category ? 'active' : ''}`}
-              onClick={() => handleCategoryChange(category)}
+              className={`category-pill ${activeCategories.includes(category) ? 'active' : ''}`}
+              onClick={() => handleCategoryToggle(category)}
               style={{ animation: 'none' }}
               variants={{ hidden: { opacity: 0, x: 20 }, visible: { opacity: 1, x: 0 } }}
               whileHover={{ scale: 1.05 }}

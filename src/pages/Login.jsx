@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { LogIn } from 'lucide-react';
+import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -23,7 +24,7 @@ const itemVariants = {
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
+  const { login, googleLogin } = useAuth();
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
 
@@ -99,6 +100,23 @@ const Login = () => {
               Login
             </motion.button>
           </form>
+
+          <GoogleAuthButton
+            onSuccess={async (credentialResponse) => {
+              try {
+                if (!credentialResponse.credential) {
+                  throw new Error('Google did not return a sign-in credential.');
+                }
+
+                const authUser = await googleLogin(credentialResponse.credential);
+                const redirectPath = location.state?.from?.pathname || (authUser?.isAdmin ? '/admin/dashboard' : '/profile');
+                navigate(redirectPath, { replace: true });
+              } catch (err) {
+                setError(err.message);
+              }
+            }}
+            onError={() => setError('Google login failed.')}
+          />
 
           <p className="auth-switch">
             New to ShopNest? <Link to="/signup">Create an account</Link>

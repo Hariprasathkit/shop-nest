@@ -5,6 +5,7 @@ import { CreditCard, ArrowRight, MapPin, Phone } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { createPaymentOrder, verifyPayment } from '../services/paymentApi.js';
+import { createGuestOrder } from '../services/orderApi.js';
 import { formatCurrency } from '../utils/currency.js';
 import './Cart.css';
 
@@ -16,7 +17,9 @@ const defaultAddress = {
   city: '',
   state: '',
   postalCode: '',
+  postalCode: '',
   country: 'India',
+  email: '',
 };
 
 const isPaymentGatewayEnabled = true;
@@ -37,7 +40,7 @@ const loadRazorpayScript = () => new Promise((resolve, reject) => {
 
 const Checkout = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { cartItems, cartTotal, refreshCart } = useCart();
   const [shippingAddress, setShippingAddress] = useState(defaultAddress);
   const [submitting, setSubmitting] = useState(false);
@@ -138,6 +141,16 @@ const Checkout = () => {
     setError('');
 
     try {
+      if (!isAuthenticated) {
+        const guestOrder = await createGuestOrder({
+          items: cartItems,
+          shippingAddress,
+        });
+        await refreshCart();
+        navigate('/order-success', { replace: true, state: { order: guestOrder } });
+        return;
+      }
+
       await loadRazorpayScript();
       const nextPaymentSession = paymentSession || await createPaymentOrder({ shippingAddress });
       setPaymentSession(nextPaymentSession);
@@ -180,6 +193,12 @@ const Checkout = () => {
               </div>
 
               <div className="checkout-address-grid">
+                {!isAuthenticated && (
+                  <label className="form-field checkout-grid-span-2">
+                    <span>Email Address</span>
+                    <input type="email" name="email" value={shippingAddress.email} onChange={handleAddressChange} required />
+                  </label>
+                )}
                 <label className="form-field">
                   <span>Full Name</span>
                   <input type="text" name="fullName" value={shippingAddress.fullName} onChange={handleAddressChange} required />

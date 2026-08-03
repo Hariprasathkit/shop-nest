@@ -82,6 +82,18 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const googleLogin = async (credential) => {
+    try {
+      const response = await api.post('/auth/google', { credential });
+      setStoredToken(response.data.token);
+      setUser(response.data.user);
+      return response.data.user;
+    } catch (error) {
+      clearAuthState();
+      throw new Error(error.response?.data?.message || 'Unable to login with Google.');
+    }
+  };
+
   const updateProfile = async (profileData) => {
     try {
       const updatedUser = await updateProfileRequest(profileData);
@@ -103,6 +115,7 @@ export const AuthProvider = ({ children }) => {
     isAdmin: Boolean(user?.isAdmin),
     signup,
     login,
+    googleLogin,
     logout,
     updateProfile,
   };

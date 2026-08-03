@@ -44,6 +44,11 @@ export const createOrder = async (payload) => {
   return normalizeOrder(response.data.order);
 };
 
+export const createGuestOrder = async (payload) => {
+  const response = await api.post('/orders/guest', payload);
+  return normalizeOrder(response.data.order);
+};
+
 export const getMyOrders = async () => {
   const response = await api.get('/orders/my');
   return (response.data.orders || []).map(normalizeOrder);
